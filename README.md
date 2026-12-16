@@ -23,4 +23,4 @@ Steam ゲーム情報収集機のバックエンド (Lambda + API Gateway + Dyna
 
 ## 移行メモ
 
-元は Google Custom Search JSON API をバックエンドに利用していたが、2026-04 に Steam Store Search API へ移行した。経緯は [docs/migration-from-google-custom-search.md](docs/migration-from-google-custom-search.md) を参照。
+Steam の商品検索には Steam Store Search API を使う。Google Custom Search JSON API からの移行設計と実装の差分は [docs/migration-from-google-custom-search.md](docs/migration-from-google-custom-search.md) を参照。
