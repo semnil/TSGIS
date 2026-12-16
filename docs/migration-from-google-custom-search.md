@@ -6,52 +6,7 @@
 
 `steamGame` Lambda 関数が Steam 商品ページの URL を特定するために利用していた Google Custom Search JSON API を、Steam 公式の Store Search API に置き換える。
 
-## 背景・経緯
-
-### 発生した障害
-
-API の `/steamGame?title=...` が HTTP 403 を返し、機能不能状態となった。Lambda 側のレスポンス本文は以下:
-
-```json
-{
-  "error": "Can not open a steam page.",
-  "search_result": {
-    "error": {
-      "code": 403,
-      "message": "This project does not have the access to Custom Search JSON API.",
-      "status": "PERMISSION_DENIED"
-    }
-  }
-}
-```
-
-### 調査プロセスと判明した事実
-
-Programmable Search Engine の ID (cx)・API キー・API の有効化・課金アカウントのリンクのどれを変えても同じ 403 が返ったため、**プロジェクト単位で Custom Search JSON API へのアクセスが拒否されている** と判断した。
-
-### Google 側の告知
-
-Google 公式の [Custom Search JSON API 概要ページ](https://developers.google.com/custom-search/v1/overview?hl=ja) に以下の告知がある:
-
-> 注: カスタム検索 JSON API は、新規のお客様にはご利用いただけません。Vertex AI Search は、最大 50 個のドメインを検索する場合に最適な代替手段です。または、ウェブ全体を検索する必要があるユースケースについては、こちらからウェブ全体を検索するソリューションについてお問い合わせください。
-> 既存の Custom Search JSON API のお客様は、2027 年 1 月 1 日までに代替ソリューションに移行する必要があります。
-
-このプロジェクトのアクセスが拒否された理由は確かめていない。
-
-2027/01/01 以降は全顧客で利用不能になるため、いずれにせよ移行は必須である。
-
-## 代替案の比較
-
-| 案 | コスト | 実装量 | 本ユースケースへの適合度 |
-|---|---|---|---|
-| **A. Steam Store Search API** (公式) | 無料 | 小 | 最適 |
-| B. Vertex AI Search | 有料 (クエリ課金) | 大 | オーバースペック |
-| C. Bing Web Search API (Azure) | 有料 | 中 | 置換可能 |
-| D. SearXNG セルフホスト | インフラ代 | 大 | 個人用には過剰 |
-
-既存の用途は「ユーザーが入力したタイトル文字列から Steam 商品ページの app_id を特定する」ことのみであり、Steam 自体が提供している検索 API (案 A) が最小変更で最も素直な置換先となる。
-
-## 採用する設計: Steam Store Search API
+## Steam Store Search API の設計
 
 ### エンドポイント
 
