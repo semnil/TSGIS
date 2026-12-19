@@ -16,6 +16,8 @@ Steam ゲーム情報収集機のバックエンド (Lambda + API Gateway + Dyna
 
 - Steam Store Search API  
   `https://store.steampowered.com/api/storesearch/` (認証不要)
+- Steam のストアの appdetails  
+  `https://store.steampowered.com/api/appdetails` (認証不要。通常の価格・英語の名前・発売年を読む)
 - AWS API Gateway — Lambda Proxy
 - AWS Lambda
   - [steamGame](lambda/steamGame)
