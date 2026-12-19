@@ -74,7 +74,7 @@ if [ "${STATUS}" != "200" ] ; then
     exit 0
 fi
 
-# save app id for the steamdb
+# save app id for the steam store api and the steamdb link
 APP_ID=`echo ${STEAM_LINK} | awk 'BEGIN { FS="/"; } { print $5 }' | tr -d '"'`
 #echo "<!-- app_id = ${APP_ID} -->"
 
@@ -121,7 +121,7 @@ if [ "${DEVELOPER}" = "" ] ; then
 fi
 META_LINK=`cat ${TMP_PAGE_FILE} | grep "game_area_metalink" | grep "href=" | sed 's/.*href=//g' | sed 's/ target=.*//g'`
 
-# get the price and the english name by the steam store api
+# get the price, the english name and the release year by the steam store api
 DB_LINK="\"https://steamdb.info/app/${APP_ID}/?cc=jp\""
 curl -sS "https://store.steampowered.com/api/appdetails?appids=${APP_ID}&cc=jp&l=english&filters=basic,price_overview,release_date" > ${TMP_PAGE_FILE}
 APP_DETAILS=`python app_details.py ${APP_ID} < ${TMP_PAGE_FILE}`
