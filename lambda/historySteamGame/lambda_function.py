@@ -29,7 +29,7 @@ def lambda_handler(event, context):
     while 'LastEvaluatedKey' in next_scan:
         next_scan = table.scan(
             FilterExpression=Attr('is_error').ne(True),
-            ExclusiveStartKey=scan['LastEvaluatedKey']
+            ExclusiveStartKey=next_scan['LastEvaluatedKey']
         )
         scan['Items'].extend(next_scan['Items'])
     xray_recorder.end_subsegment()
