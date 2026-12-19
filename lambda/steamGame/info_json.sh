@@ -121,88 +121,47 @@ if [ "${DEVELOPER}" = "" ] ; then
 fi
 META_LINK=`cat ${TMP_PAGE_FILE} | grep "game_area_metalink" | grep "href=" | sed 's/.*href=//g' | sed 's/ target=.*//g'`
 
-if [ "`cat ${TMP_PAGE_FILE} | grep -v "bundle_base_discount" | grep 'class="discount_original_price"'`" == "" ] ; then
-    # not discounted
-    PRICE_LINE=`cat -n ${TMP_PAGE_FILE} | grep 'class="game_purchase_price' | head -n 1 | awk '{ print $1 }'`
-    if [ "${PRICE_LINE}" != "" ] ; then
-        PRICE_LINE_STR=`cat ${TMP_PAGE_FILE} | tail -n+${PRICE_LINE} | head -n 3 | grep "¥"`
-        ORIGINAL_PRICE=`cat ${TMP_PAGE_FILE} | tail -n+${PRICE_LINE} | head -n 3 | grep "¥" | sed -e 's/.*¥ //g' | sed -e 's/[^0-9]*//g' | tr -d ','`
-    fi
-else
-    # discounted
-    ORIGINAL_PRICE=`cat ${TMP_PAGE_FILE} | grep 'class="discount_original_price"' | head -n 1 | sed -e 's/.*class="discount_original_price">//g' | sed 's/¥ //g' | sed -e 's/<.*//g' | sed 's/,//g'`
-fi
-
-# get price by a steamdb page
+# get the price and the english name by the steam store api
 DB_LINK="\"https://steamdb.info/app/${APP_ID}/?cc=jp\""
-#echo "<!-- steamdb url = ${DB_LINK} -->"
-curl -b cc=jp -L "https://steamdb.info/app/${APP_ID}/" 2>/dev/null > ${TMP_PAGE_FILE}
-PRICE_BLOCK=`cat -n ${TMP_PAGE_FILE} | grep 'class="price-line"' | grep 'data-cc="jp"' | awk '{ print $1 }'`
-PRICE_LINE=`expr ${PRICE_BLOCK} + 6`
-if [ "${PRICE_BLOCK}" != "" -a "${PRICE_LINE}" != "" ] ; then
-    LOW_PRICE=`cat ${TMP_PAGE_FILE} | tail -n+${PRICE_LINE} | head -n 1 | sed -e 's/<[^>]*>[^0-9]*//g' | sed 's/ *at.*//g' | sed 's/<\/.*//g'`
-    if [ "${LOW_PRICE}" = "" ] ; then
-        #echo "<!-- get USD price -->"
-        PRICE_BLOCK=`cat -n ${TMP_PAGE_FILE} | grep 'class="price-line"' | grep 'data-cc="us"' | awk '{ print $1 }'`
-        if [ "${ORIGINAL_PRICE}" = "" ] ; then
-            PRICE_LINE=`expr ${PRICE_BLOCK} + 3`
-            ORIGINAL_PRICE=`cat ${TMP_PAGE_FILE} | tail -n+${PRICE_LINE} | head -n 1 | sed -e 's/<[^>]*>//g' | tr -d ' '`
-        fi
-        PRICE_LINE=`expr ${PRICE_BLOCK} + 6`
-        LOW_PRICE=`cat ${TMP_PAGE_FILE} | tail -n+${PRICE_LINE} | head -n 1 | sed -e 's/<[^>]*>//g' | sed -e 's/at.*//g' | tr -d ' '`
-    fi
-    if [ "${LOW_PRICE}" = "" ] ; then
-        LOW_PRICE=${ORIGINAL_PRICE}
-    fi
-    [ "${ORIGINAL_PRICE}" = "" ] || PRICE_STR=${ORIGINAL_PRICE}/${LOW_PRICE}
-else
-    RESULT=`cat -n ${TMP_PAGE_FILE} | grep "octicon-cloud-download" | grep "Free"`
-    if [ "${RESULT}" != "" ] ; then
-        DB_LINK=""
-        PRICE_STR="Free"
-    else
-        #echo "<p><b><font color=\"red\">Can not open a steamdb page.</font></b></p>"
-        PRICE_STR=${ORIGINAL_PRICE}
-    fi
+curl -sS "https://store.steampowered.com/api/appdetails?appids=${APP_ID}&cc=jp&l=english&filters=basic,price_overview,release_date" > ${TMP_PAGE_FILE}
+APP_DETAILS=`python app_details.py ${APP_ID} < ${TMP_PAGE_FILE}`
+PRICE_STR=`echo "${APP_DETAILS}" | sed -n 1p`
+ENGLISH_TITLE=`echo "${APP_DETAILS}" | sed -n 2p`
+RELEASE_YEAR=`echo "${APP_DETAILS}" | sed -n 3p`
+if [ "${PRICE_STR}" = "Free" ] ; then
+    DB_LINK=""
 fi
 
 
 if [ "${META_LINK}" = "" ] ; then
-    # search a metacritic page
-    if [ ${QUERY} = "" ] ; then
-        QUERY=`echo ${DISPLAY_TITLE} | sed -e 's/&amp;//g' | tr "A-Z" "a-z" | sed -E 's/- .* -$//g' | sed -E 's/:.*$//g' | sed -E 's/[^a-zA-Z0-9!-.:-@¥[-\`{-~ ]+.*//g' | sed 's/_/ /g' | sed -E 's/ +/-/g' | sed -E "s/([:\?\.&,\/]|-$|-dx$)//g" | sed -E 's/-+/+/g' | sed -E 's/\++/%20/g'`
-    fi
-    URL=`echo ${METACRITIC_STR}/search/game/${QUERY}/results\?plats\\\[3\\\]=1\&search_type=advanced`
-    #echo "<!-- metacritic search query = ${QUERY} -->"
-    curl "${URL}" -H "${UA_OPTION}" 2>/dev/null > ${TMP_PAGE_FILE}
-    RESULT=`cat ${TMP_PAGE_FILE} | grep "href=\"/game/pc/" | head -n 1 | sed 's/^.* href="//g' | sed 's/".*$//g'`
-    if [ "${RESULT}" != "" ] ; then
-        URL=${METACRITIC_STR}${RESULT}
-        META_LINK="\"${URL}\""
-        #echo "<!-- metacritic url = ${URL} -->"
-        #echo "<!-- metacritic page status"
-        STATUS=`curl -L ${URL} -H "${UA_OPTION}" -o ${TMP_PAGE_FILE}  -w '%{http_code}\n' 2>/dev/null`
-        #echo ${STATUS}
-        #echo "-->"
+    # search a metacritic page with the same title
+    SEARCH_TITLE=${ENGLISH_TITLE:-${DISPLAY_TITLE}}
+    URL="${METACRITIC_STR}/search/`python metacritic.py query "${SEARCH_TITLE}"`/?page=1&category=13"
+    curl -L "${URL}" -H "${UA_OPTION}" 2>/dev/null > ${TMP_PAGE_FILE}
+    GAME_PATH=`python metacritic.py search "${SEARCH_TITLE}" "${RELEASE_YEAR}" < ${TMP_PAGE_FILE}`
+    if [ "${GAME_PATH}" != "" ] ; then
+        META_LINK="\"${METACRITIC_STR}${GAME_PATH}\""
     else
         METASCORE_STR="-"
     fi
 else
+    # the link on the steam page redirects to the page of the game
     URL=`echo ${META_LINK} | awk 'BEGIN { FS="\""; } { print $2 }'`
-    #echo "<!-- metacritic url = ${URL} -->"
-    #echo "<!-- metacritic page status"
-    STATUS=`curl -L ${URL} -H "${UA_OPTION}" -o ${TMP_PAGE_FILE}  -w '%{http_code}\n' 2>/dev/null`
-    #echo ${STATUS}
-    #echo "-->"
+    GAME_URL=`curl -L ${URL} -H "${UA_OPTION}" -o /dev/null -w '%{url_effective}' 2>/dev/null`
+    GAME_PATH=`python metacritic.py path "${GAME_URL}"`
 fi
-if [ "${STATUS}" != "200" ] ; then
-    #echo "<p><b><font color=\"red\">Can not open a metacritic page.</font></b></p>"
+if [ "${METASCORE_STR}" != "-" ] ; then
     METASCORE_STR=""
-else
-    # get two scores from the metacritic
-    META_SCORE=`cat ${TMP_PAGE_FILE} | grep "ratingValue" | tail -n 1 | sed 's/.*\">//g' | sed 's/<\/.*//g' | sed 's/[^0-9]*//g'`
-    USER_SCORE=`cat ${TMP_PAGE_FILE} | grep "metascore_w user large" | head -n 1 | sed 's/.*\">//g' | sed 's/<\/.*//g' | sed 's/[^0-9\.]*//g'`
-    METASCORE_STR=${META_SCORE:="tbd"}/${USER_SCORE:="tbd"}
+    if [ "${GAME_PATH}" != "" ] ; then
+        # get the two scores for pc from the metacritic
+        curl -L "${METACRITIC_STR}${GAME_PATH}critic-reviews/?platform=pc" -H "${UA_OPTION}" 2>/dev/null > ${TMP_PAGE_FILE}
+        META_SCORE=`python metacritic.py score Metascore < ${TMP_PAGE_FILE}`
+        curl -L "${METACRITIC_STR}${GAME_PATH}user-reviews/?platform=pc" -H "${UA_OPTION}" 2>/dev/null > ${TMP_PAGE_FILE}
+        USER_SCORE=`python metacritic.py score "User score" < ${TMP_PAGE_FILE}`
+        if [ "${META_SCORE}" != "" -a "${USER_SCORE}" != "" ] ; then
+            METASCORE_STR=${META_SCORE}/${USER_SCORE}
+        fi
+    fi
 fi
 
 
