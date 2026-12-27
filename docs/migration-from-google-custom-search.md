@@ -36,7 +36,9 @@ GET https://store.steampowered.com/api/storesearch/?term={QUERY}&l=japanese&cc=j
 }
 ```
 
-先頭の `items[0].id` を取得し、`https://store.steampowered.com/app/${id}/` を組み立てるだけで商品ページ URL が確定する。
+タイトルで検索した場合、`info_json.sh` は先頭の検索結果からアプリの ID (`items[0].id`) を取り出し、商品ページの URL `https://store.steampowered.com/app/${id}/` を組み立てる。検索結果が空の場合は `No steam app matched the query.` を返す。
+
+入力がアプリの ID または Steam の商品ページの URL なら、タイトル検索を省く。
 
 ### データフロー比較
 
@@ -68,7 +70,7 @@ flowchart LR
 
 ## 実装計画
 
-> 以下は差分と設計意図の記録 (移行時点のスナップショット)。テスト用 Lambda は移行と同時に撤去したため、後続のセクションで登場する `steamGameTest` / `historySteamGameTest` 関連の記述は「撤去前の旧構成」として読み替えること。
+以下は移行時の変更点と設計意図の記録である。テスト用の Lambda 関数 `steamGameTest` と `historySteamGameTest` は移行時に削除した。以降でこの 2 つの関数に触れる箇所は削除前の構成を示す。
 
 ### 対象ファイル
 
@@ -169,9 +171,9 @@ SAM は `AWS::IAM::Role` 作成時にタグ (`lambda:createdBy=SAM` など) を�
 
 ### 機能面
 
-- Google が拾ってくれていた「タイポや表記揺れに対する柔軟マッチ」は若干低下する可能性がある
-  - 例: `"porrtal"` (タイポ) → Google は "Did you mean" 的に Portal を返すが、Steam 検索では 0 件の可能性
-  - 対策が必要な場合は Levenshtein 距離等でフロント側のサジェストを検討する
+- タイトルに入力ミスや表記の違いがあると、以前は見つかったゲームが Steam の検索では見つからない可能性がある。
+  - たとえば、`Portal` を `porrtal` と入力すると、検索結果が空になる場合がある。
+  - 候補を表示する必要がある場合は、フロントエンドで文字列の編集距離（片方の文字列をもう一方に変えるために必要な文字の挿入、削除、置換の最小回数）を使って、入力に近いタイトルを探す方法がある。
 - Metacritic の検索フローは従来通り維持
 
 ### 運用面
