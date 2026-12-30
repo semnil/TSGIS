@@ -119,7 +119,10 @@ if [ "${DEVELOPER}" = "" ] ; then
     DEVELOPER=`cat ${TMP_PAGE_FILE} | grep "/curator/" | grep -v "/linkfilter/" | head -n 1 | sed 's/[^,]*\">//g' | sed 's/<.*//g' | sed -e 's/amp;//g'`
     DEVELOPER_LINK=`cat ${TMP_PAGE_FILE} | grep "/curator/" | grep -v "/linkfilter/" | head -n 1 | sed 's/[^,]*href=//g' | sed 's/>.*//g' | sed "s/ .*//g"`
 fi
-META_LINK=`cat ${TMP_PAGE_FILE} | grep "game_area_metalink" | grep "href=" | sed 's/.*href=//g' | sed 's/ target=.*//g'`
+# The link sits in the game_area_metalink element, whose lines differ between
+# pages, so metacritic.py reads the element as a whole. "-" means the element is
+# there without a link: the page says the game has no Metacritic entry.
+META_LINK=`python metacritic.py metalink < ${TMP_PAGE_FILE}`
 
 # get the price, the english name and the release year by the steam store api
 DB_LINK="\"https://steamdb.info/app/${APP_ID}/?cc=jp\""
@@ -133,7 +136,10 @@ if [ "${PRICE_STR}" = "Free" ] ; then
 fi
 
 
-if [ "${META_LINK}" = "" ] ; then
+if [ "${META_LINK}" = "-" ] ; then
+    # the page has the element without a link, so there is nothing to read
+    METASCORE_STR="-"
+elif [ "${META_LINK}" = "" ] ; then
     # search a metacritic page with the same title
     SEARCH_TITLE=${ENGLISH_TITLE:-${DISPLAY_TITLE}}
     URL="${METACRITIC_STR}/search/`python metacritic.py query "${SEARCH_TITLE}"`/?page=1&category=13"
@@ -146,6 +152,7 @@ if [ "${META_LINK}" = "" ] ; then
     fi
 else
     # the link on the steam page redirects to the page of the game
+    META_LINK="\"${META_LINK}\""
     URL=`echo ${META_LINK} | awk 'BEGIN { FS="\""; } { print $2 }'`
     GAME_URL=`curl -L ${URL} -H "${UA_OPTION}" -o /dev/null -w '%{url_effective}' 2>/dev/null`
     GAME_PATH=`python metacritic.py path "${GAME_URL}"`
