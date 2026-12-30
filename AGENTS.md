@@ -4,7 +4,7 @@ Backend of a Steam game information lookup: three Lambda functions behind API Ga
 
 ## Conventions
 
-- **Override of the global CLAUDE.md's 「ドキュメント」 language rule**: this file is written entirely in English and has no Japanese version. `README.md` and `docs/migration-from-google-custom-search.md` are Japanese only
+- **Override of the language rule in the global rules' `rules-documents.md`**: this file is written entirely in English and has no Japanese version. `README.md` and `docs/migration-from-google-custom-search.md` are Japanese only
 
 ## Build and deploy
 
