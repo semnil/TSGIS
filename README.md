@@ -10,6 +10,7 @@ Steam ゲーム情報収集機のバックエンド (Lambda + API Gateway + Dyna
 
 - `lambda/` — Lambda 関数ソースと SAM テンプレート (`deploy-local.sh` はローカル deploy 用)
 - `docs/` — 設計・移行ドキュメント
+- `tests/` — `lambda/steamGame/metacritic.py` のテスト (`python -m unittest discover tests`)
 - `buildspec.yml` — CodePipeline / CodeBuild 定義 (本番デプロイはここから `sam-output.yaml` を artifact 出力 → CloudFormation アクションで反映)
 
 ## 利用する外部サービス

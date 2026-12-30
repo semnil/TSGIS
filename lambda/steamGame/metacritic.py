@@ -12,6 +12,11 @@ Usage:
   python metacritic.py path <url>
       Prints the path of a game page ("/game/portal-2/") from its URL, or
       nothing when the URL is not of a game page.
+  python metacritic.py metalink < store.html
+      Prints the Metacritic URL held by the game_area_metalink element of a
+      Steam page, or nothing when the page has no such element. Prints "-"
+      when the element is there without a link, which is how the page says
+      that the game has no Metacritic entry.
   python metacritic.py score <Metascore|User score> < reviews.html
       Reads a critic or user review page for one platform and prints the
       score at its top, "tbd" when the page has no score yet, or nothing when
@@ -27,6 +32,15 @@ import urllib.parse
 SEARCH_ITEM = 'data-testid="search-item"'
 GAME_URL = re.compile(r'https://www\.metacritic\.com(/game/[^/?#]+/)(?:[?#].*)?')
 OVERVIEW = 'data-testid="score-card-overview"'
+# The Metacritic link of a Steam page sits in the game_area_metalink element.
+# The element and the link are on one line on an older page, and the link is on
+# a line of its own inside the element on a newer one, so the element is read as
+# a whole here instead of line by line.
+METALINK_ELEMENT = re.compile(r'id\s*=\s*["\']?game_area_metalink', re.IGNORECASE)
+METALINK_HREF = re.compile(r'href\s*=\s*["\']([^"\']*)["\']')
+# The element is small, so a missing closing tag bounds the read this far.
+METALINK_LENGTH = 2000
+METACRITIC_HOST = 'https://www.metacritic.com'
 # On a review page the score of the platform is the one large score element,
 # in the overview card at the top. Each review below has a smaller one.
 LARGE_SCORE = re.compile(r'class="[^"]*\bc-siteReviewScore_large\b[^"]*"[^>]*\btitle="([^"]*)"')
@@ -75,6 +89,19 @@ def path(url):
     return found.group(1) if found else ''
 
 
+def metalink(page):
+    start = METALINK_ELEMENT.search(page)
+    if not start:
+        return ''
+    end = page.find('</div>', start.end())
+    block = page[start.end():end if end >= 0 else start.end() + METALINK_LENGTH]
+    for href in METALINK_HREF.finditer(block):
+        url = html.unescape(href.group(1)).strip()
+        if url.startswith(METACRITIC_HOST + '/'):
+            return url
+    return '-'
+
+
 def score(page, kind):
     start = page.find(OVERVIEW)
     if start < 0:
@@ -105,6 +132,8 @@ def main():
         result = search(read_input(), sys.argv[2], sys.argv[3])
     elif command == 'path':
         result = path(sys.argv[2])
+    elif command == 'metalink':
+        result = metalink(read_input())
     elif command == 'score':
         result = score(read_input(), sys.argv[2])
     else:
